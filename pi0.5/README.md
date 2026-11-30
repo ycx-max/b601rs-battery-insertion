@@ -151,7 +151,6 @@ y=W_0x+\frac{\alpha}{r}BAx
 | Total Parameters (including LoRA adapters) | 3,619,331,856 |
 | LoRA Trainable / Base Model | 0.0712% |
 
-此前误放在 LoRA r32 名下的 693,422,112 个可训练参数，实际来自 `policy.train_expert_only=true` 的 Expert-Only smoke-test 日志，现已归入 Expert-Only 部分。
 
 在 Action Expert 中，q_proj 影响查询向量及注意力匹配，v_proj 影响被注意力聚合的信息；K/O 投影未列入本次记录的 LoRA 目标。State / Action Projection 和 Time MLP 则与本体动作表征及 Flow Matching 时间条件相关。实际命中的模块及其更新方式仍以所用 LeRobot 版本和训练配置为准。
 
