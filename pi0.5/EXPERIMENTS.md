@@ -55,12 +55,16 @@ RTC 不属于独立训练实验。Full FT + RTC 使用已完成 80,000 steps 的
 | Final Training Steps | 80,000 |
 | Status | Completed |
 
-Recorded parameter statistics:
+Parameter count calculation:
 
 | Metric | Value |
 |---|---:|
-| Total Parameters | 3,616,757,520 |
-| Learnable Parameters | 693,422,112 |
+| Base Model Parameters | 3,616,757,520 |
+| LoRA Trainable Parameters (r=32) | 2,574,336 |
+| Total Parameters (including LoRA adapters) | 3,619,331,856 |
+| LoRA Trainable / Base Model | 0.0712% |
+
+The Rank 32 count is calculated from the saved Rank 16 LoRA log (`1,287,168` trainable parameters), assuming the same target modules; LoRA parameter count scales linearly with rank. This is a derived value, not a directly captured Rank 32 log statistic. The previously listed `693,422,112` does not belong to LoRA; it is the Expert-Only count and is documented in the next section.
 
 Recorded LoRA target modules:
 
@@ -76,6 +80,16 @@ Recorded LoRA target modules:
 | Frozen Component | PaliGemma vision-language backbone |
 | Final Training Steps | 80,000 |
 | Status | Completed |
+
+Parameter statistics from the 100-step Expert-Only smoke-test log (`policy.train_expert_only=true`):
+
+| Metric | Value |
+|---|---:|
+| Total Parameters | 3,616,757,520 |
+| Learnable Parameters | 693,422,112 |
+| Learnable / Total | 19.17% |
+
+The smoke-test log explicitly reports `num_learnable_params=693422112` and `num_total_params=3616757520`. These counts describe the Expert-Only parameter-freezing configuration; they are not the LoRA r32 statistics.
 
 ### 4.3 Full Fine-Tuning
 
