@@ -143,7 +143,6 @@ y=W_0x+\frac{\alpha}{r}BAx
 | State / Action Projection | state_proj、action_in_proj、action_out_proj |
 | Action Time MLP | action_time_mlp_in、action_time_mlp_out |
 
-LoRA r32 的参数量根据已保存的 Rank 16 训练日志进行换算。Rank 16 日志记录了 1,287,168 个可训练参数；在目标模块保持一致时，LoRA 参数量与 Rank 线性相关，因此 Rank 32 对应 2,574,336 个可训练参数。**这是依据 Rank 16 日志计算的 r32 参数量，不是 r32 训练日志直接打印的统计值。**
 
 | Metric | Value |
 |---|---:|
