@@ -162,6 +162,16 @@ LoRA r32 在本任务上达到 36% 成功率，低于 Expert-Only 与 Full FT。
 
 Expert-Only 将训练范围集中在 Action Expert 相关模块，冻结 PaliGemma 视觉语言主干，使动作专家适配当前机器人数据。该组训练完成 80,000 steps。
 
+该策略的可训练参数量来自 100-step smoke-test 日志，启动配置明确设置了 `policy.train_expert_only=true`：
+
+| Metric | Value |
+|---|---:|
+| Total Parameters | 3,616,757,520 |
+| Learnable Parameters | 693,422,112 |
+| Learnable / Total | 19.17% |
+
+这组统计对应 Expert-Only 的参数冻结范围，而不是 LoRA r32。
+
 ### 3.4 Full Fine-Tuning
 
 Full Fine-Tuning 开放模型中配置为可训练的参数，训练配置中：
