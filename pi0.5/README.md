@@ -143,15 +143,16 @@ y=W_0x+\frac{\alpha}{r}BAx
 | State / Action Projection | state_proj、action_in_proj、action_out_proj |
 | Action Time MLP | action_time_mlp_in、action_time_mlp_out |
 
-LoRA r32 的训练参数统计记录：
+LoRA r32 的参数量根据已保存的 Rank 16 训练日志进行换算。Rank 16 日志记录了 1,287,168 个可训练参数；在目标模块保持一致时，LoRA 参数量与 Rank 线性相关，因此 Rank 32 对应 2,574,336 个可训练参数。**这是依据 Rank 16 日志计算的 r32 参数量，不是 r32 训练日志直接打印的统计值。**
 
 | Metric | Value |
 |---|---:|
-| Total Parameters | 3,616,757,520 |
-| Learnable Parameters | 693,422,112 |
-| Learnable / Total | 19.17% |
+| Base Model Parameters | 3,616,757,520 |
+| LoRA Trainable Parameters (r=32) | 2,574,336 |
+| Total Parameters (including LoRA adapters) | 3,619,331,856 |
+| LoRA Trainable / Base Model | 0.0712% |
 
-上述 19.17% 是本次运行日志中整个模型的可训练参数占比，并不等于单个 LoRA 矩阵的理论参数比例。尚未逐模块核对 requires_grad 统计，因此不将全部可训练参数归因于低秩适配器。
+此前误放在 LoRA r32 名下的 693,422,112 个可训练参数，实际来自 `policy.train_expert_only=true` 的 Expert-Only smoke-test 日志，现已归入 Expert-Only 部分。
 
 在 Action Expert 中，q_proj 影响查询向量及注意力匹配，v_proj 影响被注意力聚合的信息；K/O 投影未列入本次记录的 LoRA 目标。State / Action Projection 和 Time MLP 则与本体动作表征及 Flow Matching 时间条件相关。实际命中的模块及其更新方式仍以所用 LeRobot 版本和训练配置为准。
 
