@@ -1,170 +1,140 @@
-# B601-RS Battery Insertion
-## Real-Robot Manipulation Portfolio | ACT → π0.5
+# B601-RS Battery Insertion | 真机电池插槽装配
 
-基于 Seeed B601-RS 单臂机械臂与 Hugging Face LeRobot，完成电池抓取、移动、插槽对准与插入任务。项目覆盖遥操作示教、ACT 模仿学习、π0.5 VLA 微调、真机推理、RTC 动作衔接与实验对比。
+**Real-Robot Manipulation · Imitation Learning · VLA Fine-Tuning · Real-Time Inference**
 
-> **项目定位：** Real-Robot Manipulation · Imitation Learning · Vision-Language-Action (VLA) · Policy Fine-Tuning · Online Inference
+基于 Seeed B601-RS 单臂机械臂和 Hugging Face LeRobot，实现从电池抓取、搬运、对准到精细插入的完整任务。项目从 ACT 模仿学习出发，进一步完成 π0.5 的微调策略对比、异步推理及 Real-Time Chunking（RTC）的真机工程优化。
 
-## 真机演示
+| 最佳真机成功率 | 全量微调收益 | RTC 工程验证 |
+| :---: | :---: | :---: |
+| **84%**（21/25） | **+40 pp**（36% → 76%） | **57/57** 个动作块正确对齐 |
+| π0.5 Full FT + RTC | Full FT vs LoRA r32 | 62k checkpoint 调试记录 |
 
-[![B601-RS 电池插槽装配真机演示](./assets/real-robot-demo-preview.webp)](./assets/real-robot-demo.mp4)
+[观测任务全过程](#demo) · [真机实验结果](#results) · [关键技术问题与解决方案](#engineering) · [技术资料与复现](#docs)
 
-- [观看真机演示 MP4](./assets/real-robot-demo.mp4)
-- [查看 8 个操作关键帧](./assets/real-robot-demo-frames.png)
+<a id="demo"></a>
+## 1. 真机演示 / Real-Robot Demo
 
-## 项目成果一览
+<p align="center">
+  <a href="./assets/real-robot-demo.mp4">
+    <img src="./assets/real-robot-demo-preview.webp" width="760" alt="B601-RS 单臂完成抓取电池、对准插槽及精细插入的真实演示">
+  </a>
+</p>
 
-| 项目 | 实验结果 |
-|---|---|
-| 机器人平台 | 1 × Seeed B601-RS Follower + 1 × reBot Arm 102 Leader |
-| 示教数据 | 50 条真机 Episode，左侧 25 条、右侧 25 条 |
-| 视觉输入 | Front / Side 双视角，640 × 480，30 FPS |
-| ACT | 初始成功率 56%；视角与轨迹优化后 72%；启用 TE 后 80% |
-| π0.5 | LoRA r32 36%；Expert-Only 52%；Full FT 76%；Full FT + RTC 84% |
-| π0.5 训练 | LoRA r32、Expert-Only、Full FT 均完成 80,000 steps |
-| 最高真机成功率 | π0.5 Full FT + RTC：21/25（84%） |
+<p align="center">
+  <a href="./assets/real-robot-demo.mp4"><b>观看完整 MP4</b></a> ·
+  <a href="./assets/real-robot-demo-frames.png">查看 8 个操作关键帧</a>
+</p>
 
-**评测口径：** 表中 ACT 和 π0.5 的成功率均对应 25 次真机测试。RTC 是 Full FT checkpoint 的推理策略，不是额外训练出的模型。
+任务流程：接近电池 → 抓取 → 移动 → 对准插槽 → 插入 → 回撤。精细对准和接触阶段对末端位姿误差及动作连续性尤为敏感。
 
-## 1. Task & Robot Platform
+<a id="results"></a>
+## 2. 真机实验结果 / Evaluation
 
-任务要求单臂机械臂根据视觉观测和机器人状态，完成电池抓取、移动、对准和插入。
+### π0.5：微调策略与 RTC
+
+| 方法 / 推理配置 | 参数更新范围 | 训练步数 | 成功次数 | 成功率 |
+| --- | --- | ---: | ---: | ---: |
+| LoRA r32 | 低秩适配器 | 80k | 9/25 | 36% |
+| Expert-Only | Action Expert | 80k | 13/25 | 52% |
+| Full Fine-Tuning | 全量微调 | 80k | 19/25 | 76% |
+| **Full FT + RTC** | 复用 Full FT，优化推理 | 无额外训练 | **21/25** | **84%** |
+
+- **微调范围：**在本任务中，Full FT 相比 LoRA r32 提高 40 个百分点，相比 Expert-Only 提高 24 个百分点。
+- **推理策略：**同一 Full FT checkpoint 启用 RTC 后提升 8 个百分点（多成功 2 次），无需另行训练模型。
+
+### ACT：从基线到动作平滑
+
+| 实验阶段 | 关键改动 | 成功次数 | 成功率 |
+| --- | --- | ---: | ---: |
+| 初始 ACT | 初始相机视角与末端推压轨迹 | 14/25 | 56% |
+| ACT 优化 | 腕部相机视角、插入推压轨迹 | 18/25 | 72% |
+| **ACT + TE** | 加入 Temporal Ensembling | **20/25** | **80%** |
+
+每组均进行了 25 次真机测试。结果反映当前单臂、电池插槽任务和对应实验设置，不代表跨任务泛化或统计显著性。不同模型使用各自的数据集与训练配置，不将其差值直接归因于模型架构。
+
+详细口径：[π0.5 评测记录](./pi0.5/EVALUATION.md) · [ACT 实验记录](./ACT/README.md)
+
+<a id="engineering"></a>
+## 3. 关键技术问题与解决方案 / Engineering Highlights
+
+| 问题 | 诊断与解决方案 |
+| --- | --- |
+| **ACT 潜变量失效风险** | 单侧示教时 KL loss 远低于重建损失（约 0.00002 vs 0.02），提示可能发生 posterior collapse；改为左右位置覆盖后，观察到 KL 恢复非零。 |
+| **ACT 插入失败与动作抖动** | 复盘失败阶段，修正腕部相机视角和末端推压轨迹；引入 TE 对重叠预测加权融合，降低动作块切换的不连续性。 |
+| **π0.5 资源与适配能力的取舍** | 从受限的 LoRA、Expert-Only 实验推进到双 RTX 4090 的 BF16/DDP 全量微调，比较相同训练步数下的真机结果。 |
+| **同步推理停顿、朴素异步跳变** | 将动作执行与下一块推理解耦；再使用 RTC 在生成过程中约束新旧动作块的重叠前缀，兼顾连续性与新观测响应。 |
+| **RTC 回弹仍然存在** | 测量端到端延迟，定位冷启动延迟污染、估计步数与实际消费步数不一致，以及动作队列索引/前缀读取错位；完成延迟估计、原子快照和队列合并修复，再逐项调参。 |
+
+### RTC 排障：从现象到可验证修复
+
+使用 Full FT **62k checkpoint** 开展独立的真机工程调试，将延迟从毫秒换算到控制步数，避免仅关注模型 forward 耗时。
+
+| 调试阶段 | 端到端 P95 | 典型延迟步数 | 队列对齐情况 |
+| --- | ---: | ---: | --- |
+| 50 Hz | 150.81 ms | 8 | 12/34 次相差 1 步 |
+| 30 Hz，修复前 | 156.84 ms | 5 | 9/19 次相差 1 步 |
+| **30 Hz，修复后** | **159.02 ms** | **5** | **57/57 次正确对齐** |
+
+**最终调试配置：**30 Hz，queue threshold 20，execution horizon 10，max guidance weight 5，EXP 衰减；采用 guided P95 估计延迟，排除冷启动，并按实际消费步数合并动作块。
+
+修复后完成一次 60 秒真机 rollout：57 个 guided chunks 全部正确对齐，零 mismatch / underrun 警告。该工程验证与上文 **80k checkpoint 的 84% 正式成功率**分开统计。
+
+完整排障过程、参数取舍、延迟日志及复现方式见 [RTC 调试记录](./pi0.5/RTC_EXPERIMENT.md)。
+
+## 4. 实验平台与数据 / Setup
 
 | 项目 | 配置 |
-|---|---|
-| Follower | 1 × Seeed B601-RS |
-| Leader | 1 × reBot Arm 102 |
-| Robot Framework | LeRobot |
-| Task | Insert the battery into slot |
-| Camera Views | Front / Side |
-| Image Resolution | 640 × 480 |
-| Camera FPS | 30 FPS |
-| ACT Control Frequency | 30 Hz |
-
-## 2. Dataset
-
-使用 Leader-Follower 遥操作方式采集单臂示教数据。50 条 Episode 按电池初始摆放区域均分，每 5 条示教调整一次初始位置，以覆盖同侧不同相对位置。
-
-| Dataset | Repo ID | Episodes | Frames | Camera Views |
-|---|---|---:|---:|---|
-| ACT | seeed_rebot_b601_rs/test1012_2 | 50 | 29,737 | Front / Side |
-| π0.5 | seeed_rebot_b601_rs/test_1102 | 50 | 32,666 | Front / Side |
-
-| 初始摆放区域 | Episode 数量 | 占比 |
-|---|---:|---:|
-| 左侧 | 25 | 50% |
-| 右侧 | 25 | 50% |
-| **合计** | **50** | **100%** |
-
-π0.5 数据集的任务文本为 **Insert the battery into slot**，task_index 为 0。
-
-数据存储格式如下
-```
-test_1102/
-├── data/
-│   └── chunk-000/
-│       └── file-000.parquet
-│
-├── videos/
-│   ├── observation.images.front/
-│   │   └── chunk-000/
-│   │       └── file-000.mp4
-│   └── observation.images.side/
-│       └── chunk-000/
-│           └── file-000.mp4
-│
-└── meta/
-    ├── info.json
-    ├── stats.json
-    ├── tasks.parquet
-    └── episodes/
-        └── chunk-000/
-            └── file-000.parquet
-```
-
-## 3. Real-Robot Results
-
-### 3.1 ACT：Imitation Learning Baseline
-
-| 实验阶段 | 改进内容 | 成功次数 | 成功率 |
-|---|---|---:|---:|
-| ACT 初始实验 | 初始相机视角与末端推压轨迹 | 14/25 | 56% |
-| ACT 优化 | 调整腕部相机视角与末端推压轨迹 | 18/25 | 72% |
-| ACT + TE | 在优化配置上启用 Temporal Ensembling | 20/25 | **80%** |
-
-通过复盘失败案例，调整腕部相机视角和末端推压轨迹，将成功率从 56% 提升至 72%；进一步启用 Temporal Ensembling（TE）后达到 80%。
-
-### 3.2 π0.5：VLA Fine-Tuning & Inference
-
-三种 π0.5 微调实验均完成 80,000 steps。下表展示已完成 25 次真机评测的模型配置：
-
-| 模型配置 | 微调 / 推理策略 | 成功次数 | 成功率 |
-|---|---|---:|---:|
-| π0.5 LoRA r32 | Rank = 32 | 9/25 | 36% |
-| π0.5 Expert-Only | 训练 Action Expert | 13/25 | 52% |
-| π0.5 Full Fine-Tuning | 全量微调 | 19/25 | 76% |
-| π0.5 Full FT + RTC | Full FT checkpoint + RTC 推理 | 21/25 | **84%** |
-
-
-**关键观察：**
-- 在本任务和当前实验设置下，参数更新范围更大的 Full FT 获得了高于 LoRA r32 与 Expert-Only 的真机成功率。
-- 在 Full FT checkpoint 上启用 Real-Time Chunking（RTC）后，成功率从 76% 提升至 84%，提升 8 个百分点，对应 25 次测试中多完成 2 次任务。
-- 上述结论是当前单臂电池插槽任务的实验观察，不外推为不同机器人或任务上的普遍结论。
-
-## 4. Technical Workflow
+| --- | --- |
+| 机器人 | Seeed B601-RS Follower + reBot Arm 102 Leader |
+| 软件框架 | LeRobot，PyTorch，Accelerate/DDP |
+| 视觉 | Front / Side 双视角，640 × 480，30 FPS |
+| ACT 数据 | `test1012_2`，50 Episodes / 29,737 Frames |
+| π0.5 数据 | `test_1102`，50 Episodes / 32,666 Frames |
+| 正式数据的初始位置 | 左 25 条 / 右 25 条，每 5 条调整初始位置 |
+| 训练 | ACT：300k steps（约 80.7 epochs）；π0.5：80k steps（约 19.6 epochs，按记录的全局 batch 8 估算） |
+| π0.5 Full FT 硬件 | 2 × RTX 4090，BF16，gradient checkpointing |
 
 ```mermaid
-flowchart TD
-    A[Seeed B601-RS + reBot Leader] --> B[Teleoperation Demonstrations]
-    B --> C[LeRobot Dataset: 50 Episodes]
-    C --> D[ACT Behavior Cloning]
-    C --> E[π0.5 Fine-Tuning]
-    D --> F[Real-Robot Rollout]
+flowchart LR
+    A["Leader–Follower 遥操作"] --> B["双视角图像 / 本体状态 / 动作"]
+    B --> C["LeRobot Dataset"]
+    C --> D["ACT + TE"]
+    C --> E["π0.5 Fine-Tuning + RTC"]
+    D --> F["真机 Rollout"]
     E --> F
-    F --> G[Failure Review]
-    G --> H[Camera / Trajectory / Inference Optimization]
-    H --> F
+    F --> G["失败复盘与优化"]
+    G --> C
+    G --> F
 ```
 
-### π0.5 Fine-Tuning Matrix
+<a id="docs"></a>
+## 5. 技术资料与复现 / Documentation
 
-| Experiment | Trainable Scope | Rank | Training Steps | Status |
-|---|---|---:|---:|---|
-| LoRA r32 | LoRA adapters | 32 | 80,000 | Completed |
-| Expert-Only | Action Expert | — | 80,000 | Completed |
-| Full Fine-Tuning | Model trainable parameters | — | 80,000 | Completed |
-| Full FT + RTC | Reuse Full FT checkpoint; inference-time RTC | — | No extra training | Evaluated |
+| 文档 | 适合阅读的内容 |
+| --- | --- |
+| [ACT](./ACT/README.md) | CVAE、Action Chunking、KL 诊断、TE、训练配置及真机结果 |
+| [π0.5 技术与复现](./pi0.5/README.md) | 数据处理、模型输入、微调方法、DDP 训练、RTC 原理 |
+| [π0.5 实验台账](./pi0.5/EXPERIMENTS.md) | LoRA / Expert-Only / Full FT 参数范围与 80k 训练配置 |
+| [π0.5 真机评测](./pi0.5/EVALUATION.md) | 25 次测试口径、成功次数、结果比较与限制 |
+| [RTC 工程调试](./pi0.5/RTC_EXPERIMENT.md) | 50/30 Hz 延迟测量、回弹根因、代码修复及参数选择 |
+| [GR00T](./groot/README.md) | 后续模型适配方向（尚无正式结果） |
 
-## 5. Repository Guide
+本仓库是项目技术记录和实验作品集，公开提供实验配置、评测结果与真机演示素材；**未直接托管原始示教数据集、模型 checkpoint 或完整 LeRobot 修改源码**。复现需另行准备相应权重、数据和硬件环境。
 
-| Path | 内容 |
-|---|---|
-| [ACT/README.md](./ACT/README.md) | ACT 模型、数据集、训练配置、TE 与真机结果 |
-| [pi0.5/README.md](./pi0.5/README.md) | π0.5 数据预处理、微调方法、训练环境与推理部署 |
-| [pi0.5/EXPERIMENTS.md](./pi0.5/EXPERIMENTS.md) | 80k 训练实验台账与参数更新策略 |
-| [pi0.5/EVALUATION.md](./pi0.5/EVALUATION.md) | 25 次真机评测结果、对比与分析 |
-| [pi0.5/RTC_EXPERIMENT.md](./pi0.5/RTC_EXPERIMENT.md) | RTC 50/30 Hz 调参、延迟测量、回弹根因与队列修复 |
-| [groot/README.md](./groot/README.md) | 后续模型适配预留目录 |
-| [assets/](./assets/) | 真机演示视频、预览图和操作关键帧 |
+## 6. 实践体会与下一步 / Lessons & Next Steps
 
-## 6. Engineering Work
+以下是本项目的真机实践体会，其中数据质量、场景多样性和训练边际收益仍需进一步做受控消融：
 
-- 搭建 B601-RS 单臂 Leader-Follower 遥操作与双视角视觉采集流程。
-- 采集、检查并组织 LeRobot 格式的真机示教数据。
-- 完成 ACT 训练、真机部署、失败案例复盘及 TE 对照实验。
-- 基于 LeRobot 完成 π0.5 的 LoRA、Expert-Only 和 Full Fine-Tuning 实验。
-- 使用双 RTX 4090、BF16 与 Accelerate / PyTorch DDP 完成 π0.5 训练流程。
-- 在 Full FT checkpoint 上部署 RTC，并完成真机策略对比评测。
-- 完成 RTC 50/30 Hz 延迟测量，修复冷启动延迟污染和动作块一步错位。
+- **训练资源优先级：**训练到约 30k steps 后观察到收益趋缓；与继续堆训练步数相比，更值得优先检查数据与部署瓶颈。
+- **示教质量：**自由空间动作应连贯，精细对准与接触阶段主动减速，以降低长动作块过早预测精细动作造成的误差。
+- **数据覆盖：**相比单一场景的重复采集，优先扩大初始位置、背景及真机失败状态的覆盖；考虑 DAgger 式纠错采集。
 
-## 7. Reproducibility Notes
+下一阶段的验证计划：
 
-本仓库提供项目说明、训练配置记录、实验结果和真机演示素材。当前仓库不直接托管 LeRobot 原始数据集与模型 checkpoint。复现实验需要准备对应数据集、π0.5 Base 权重、LeRobot 环境以及兼容的 B601-RS 真机平台。
+- 按抓取、对准、插入等失败阶段记录逐次试验，定向采集高质量纠错数据。
+- 在一致评测协议下验证不同场景覆盖和示教速度的影响，增加测试样本。
+- 扩展到 GR00T 等 VLA 模型，比较适配成本与真机表现。
 
-训练命令、数据字段和模型配置以各子目录文档为准。由于不同实验的训练策略不同，复现时应分别核对 LoRA rank、Expert-Only 参数冻结范围和 Full FT 配置。
+## 参考 / References
 
-## References
-
-- [LeRobot](https://github.com/huggingface/lerobot)
-- [OpenPI](https://github.com/Physical-Intelligence/openpi)
-- [π0.5 Real-Robot Fine-Tuning: Data, RTC and Evaluation](https://www.cnblogs.com/ZikangZhou/p/23390824/pi05-real-robot-finetuning-data-rtc)
+[Hugging Face LeRobot](https://github.com/huggingface/lerobot) · [Physical Intelligence OpenPI](https://github.com/Physical-Intelligence/openpi) · [π0.5 真机微调与 RTC 实践](https://www.cnblogs.com/ZikangZhou/p/23390824/pi05-real-robot-finetuning-data-rtc) · [License](./LICENSE)
