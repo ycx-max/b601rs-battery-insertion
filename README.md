@@ -9,7 +9,7 @@
 | **84%**（21/25） | **+40 pp**（36% → 76%） | **57/57** 个动作块正确对齐 |
 | π0.5 Full FT + RTC | Full FT vs LoRA r32 | 62k checkpoint 调试记录 |
 
-[观测任务全过程](#demo) · [真机实验结果](#results) · [关键技术问题与解决方案](#engineering) · [技术资料与复现](#docs)
+[项目讲解 PPT（17 页）](./presentation/B601RS_project_presentation.pptx) · [观测任务全过程](#demo) · [真机实验结果](#results) · [关键技术问题与解决方案](#engineering) · [技术资料与复现](#docs)
 
 <a id="demo"></a>
 ## 1. 真机演示 / Real-Robot Demo
@@ -112,6 +112,7 @@ flowchart LR
 
 | 文档 | 适合阅读的内容 |
 | --- | --- |
+| [项目讲解 PPT](./presentation/B601RS_project_presentation.pptx) | 17 页中文面试汇报，包含真机演示、关键帧、实验对比、RTC 排障和演讲备注 |
 | [ACT](./ACT/README.md) | CVAE、Action Chunking、KL 诊断、TE、训练配置及真机结果 |
 | [π0.5 技术与复现](./pi0.5/README.md) | 数据处理、模型输入、微调方法、DDP 训练、RTC 原理 |
 | [π0.5 实验台账](./pi0.5/EXPERIMENTS.md) | LoRA / Expert-Only / Full FT 参数范围与 80k 训练配置 |
